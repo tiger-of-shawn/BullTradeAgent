@@ -6,7 +6,8 @@ import json
 from datetime import date
 from typing import Dict, Any, Tuple, List, Optional
 
-from langgraph.prebuilt import ToolNode
+# from langgraph.prebuilt import ToolNode
+from .simple_tool_node import SimpleToolNode as ToolNode
 
 from tradingagents.llm_clients import create_llm_client
 

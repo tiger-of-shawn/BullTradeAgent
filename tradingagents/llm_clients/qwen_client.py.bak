@@ -1,0 +1,83 @@
+import os
+from typing import Any, Dict, List, Optional
+
+from .base_client import BaseLLMClient
+from .validators import validate_messages
+
+
+class QwenClient(BaseLLMClient):
+    """Qwen (Alibaba Cloud) LLM client implementation."""
+
+    def __init__(
+        self,
+        model: str,
+        base_url: Optional[str] = None,
+        api_key: Optional[str] = None,
+        **kwargs,
+    ):
+        super().__init__(model, **kwargs)
+        self.base_url = base_url or "https://dashscope.aliyuncs.com/compatible-mode/v1"
+        self.api_key = api_key or os.getenv("QWEN_API_KEY")
+        if not self.api_key:
+            raise ValueError("QWEN_API_KEY environment variable is required")
+
+    def _prepare_request(
+        self,
+        messages: List[Dict[str, Any]],
+        **kwargs,
+    ) -> Dict[str, Any]:
+        """Prepare the request payload for Qwen API."""
+        validate_messages(messages)
+        
+        # Qwen uses the same OpenAI-compatible format
+        payload = {
+            "model": self.model,
+            "messages": messages,
+            **kwargs,
+        }
+        
+        # Handle thinking/reasoning parameters if provided
+        if "reasoning_effort" in kwargs:
+            # Qwen supports reasoning through specific parameters
+            # For now, we'll pass it as is; can be customized later
+            payload["reasoning_effort"] = kwargs["reasoning_effort"]
+            
+        return payload
+
+    def complete(
+        self,
+        messages: List[Dict[str, Any]],
+        **kwargs,
+    ) -> Dict[str, Any]:
+        """Complete a conversation with Qwen."""
+        try:
+            import requests
+            
+            headers = {
+                "Authorization": f"Bearer {self.api_key}",
+                "Content-Type": "application/json",
+            }
+            
+            payload = self._prepare_request(messages, **kwargs)
+            
+            response = requests.post(
+                f"{self.base_url}/chat/completions",
+                headers=headers,
+                json=payload,
+                timeout=60,
+            )
+            response.raise_for_status()
+            
+            result = response.json()
+            return result
+            
+        except Exception as e:
+            raise RuntimeError(f"Qwen API request failed: {str(e)}")
+
+    def stream_complete(
+        self,
+        messages: List[Dict[str, Any]],
+        **kwargs,
+    ):
+        """Stream completion from Qwen (not implemented yet)."""
+        raise NotImplementedError("Streaming is not implemented for Qwen client yet")
